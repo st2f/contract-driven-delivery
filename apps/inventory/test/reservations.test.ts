@@ -28,5 +28,5 @@ test("competing reservations do not oversell stock", async ({ onTestFinished }) 
   expect(responses.map(({ status }) => status).sort()).toEqual([204, 409]);
 
   const product = await fetch(`${baseUrl}/products/sku-123`);
-  expect(await product.json()).toEqual({ availableQuantity: 1, unitPriceCents: 1599 });
+  expect(await product.json()).toMatchObject({ availableQuantity: 1, unitPriceCents: 1599 });
 });

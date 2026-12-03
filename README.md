@@ -111,3 +111,16 @@ Pact replays the consumer’s expected request against the actual Inventory serv
 The test fails if the provider does not satisfy the contract.
 
 The server is stopped in a finally block, regardless of the verification result.
+
+## Compatibility experiments
+
+These are the observed results from local Pact verification. The provider-only experiments reused the same pact for the baseline and the changed response. The revised Order client generated a new pact when it started requiring `currency`.
+
+| Change under test | Verification result |
+| --- | --- |
+| Inventory adds `currency` to the product response | Pass |
+| Inventory removes `currency` while Order ignores it | Pass |
+| Inventory removes the consumed `unitPriceCents` field | Fail on the missing field |
+| Inventory returns `unitPriceCents` as a string | Fail on the integer matcher |
+| Inventory renames `INSUFFICIENT_STOCK` in the `409` response | Fail on the error code |
+| Order requires `currency` | Fail against the old Inventory and pass once Inventory returns it |
