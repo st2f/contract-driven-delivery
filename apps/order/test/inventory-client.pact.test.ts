@@ -23,3 +23,18 @@ test("reads product availability and price from Inventory", async () => {
       expect(await client.getProduct("sku-123")).toEqual(product);
     });
 });
+
+test("reports a 404 when Inventory cannot find the product", async () => {
+  const pact = createInventoryPact();
+
+  await pact
+    .addInteraction()
+    .given("product sku-123 does not exist")
+    .uponReceiving("a request for missing product sku-123")
+    .withRequest("GET", "/products/sku-123")
+    .willRespondWith(404)
+    .executeTest(async (mockServer) => {
+      const client = new InventoryClient(mockServer.url);
+      await expect(client.getProduct("sku-123")).rejects.toThrow("HTTP 404");
+    });
+});

@@ -25,6 +25,9 @@ test("Inventory satisfies the Order pact", async () => {
         "product sku-123 is in stock": async () => {
           products.set("sku-123", product);
         },
+        "product sku-123 does not exist": async () => {
+          products.delete("sku-123");
+        },
       },
     }).verifyProvider();
   } finally {
