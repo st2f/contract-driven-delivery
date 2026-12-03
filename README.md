@@ -13,6 +13,13 @@ npm --prefix apps/order test
 
 npm --prefix apps/inventory ci
 npm --prefix apps/inventory run typecheck
+npm --prefix apps/inventory start
+```
+
+While Inventory is running, try this in another terminal.
+
+```sh
+curl -fsS http://127.0.0.1:3000/products/sku-123
 ```
 
 ## Consumer
