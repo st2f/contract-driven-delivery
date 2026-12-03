@@ -42,4 +42,17 @@ export class InventoryClient {
 
     return { availableQuantity, unitPriceCents };
   }
+
+  async reserveStock(productId: string, quantity: number): Promise<void> {
+    const url = new URL("/reservations", this.baseUrl);
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId, quantity }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Inventory stock reservation failed with HTTP ${response.status}`);
+    }
+  }
 }

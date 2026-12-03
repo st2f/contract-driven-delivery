@@ -38,3 +38,41 @@ test("reports a 404 when Inventory cannot find the product", async () => {
       await expect(client.getProduct("sku-123")).rejects.toThrow("HTTP 404");
     });
 });
+
+test("reserves stock when Inventory has enough units", async () => {
+  const pact = createInventoryPact();
+  const reservation = { productId: "sku-123", quantity: 2 };
+
+  await pact
+    .addInteraction()
+    .given("product sku-123 has enough stock for a reservation")
+    .uponReceiving("a request to reserve available stock")
+    .withRequest("POST", "/reservations", (request) => {
+      request.jsonBody(reservation);
+    })
+    .willRespondWith(204)
+    .executeTest(async (mockServer) => {
+      const client = new InventoryClient(mockServer.url);
+      await expect(client.reserveStock(reservation.productId, reservation.quantity))
+        .resolves.toBeUndefined();
+    });
+});
+
+test("reports a 409 when Inventory has insufficient stock", async () => {
+  const pact = createInventoryPact();
+  const reservation = { productId: "sku-123", quantity: 2 };
+
+  await pact
+    .addInteraction()
+    .given("product sku-123 has insufficient stock for a reservation")
+    .uponReceiving("a request to reserve more stock than is available")
+    .withRequest("POST", "/reservations", (request) => {
+      request.jsonBody(reservation);
+    })
+    .willRespondWith(409)
+    .executeTest(async (mockServer) => {
+      const client = new InventoryClient(mockServer.url);
+      await expect(client.reserveStock(reservation.productId, reservation.quantity))
+        .rejects.toThrow("HTTP 409");
+    });
+});
