@@ -1,0 +1,26 @@
+name: Provider test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install Order dependencies
+        run: npm --prefix apps/order ci
+      - name: Generate the consumer pact
+        run: npm --prefix apps/order test
+      - name: Install Inventory dependencies
+        run: npm --prefix apps/inventory ci
+      - name: Verify the provider pact
+        run: npm --prefix apps/inventory test

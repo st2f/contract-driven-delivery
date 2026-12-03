@@ -6,6 +6,8 @@ The project demonstrates how independently evolving services can maintain API co
 
 Two services, Order and Inventory, provide a minimal business context for experimenting with Pact Broker, service versioning, breaking changes, and coordinated API evolution.
 
+## Quick start
+
 ```sh
 npm --prefix apps/order ci
 npm --prefix apps/order run typecheck
@@ -14,6 +16,7 @@ npm --prefix apps/order test
 npm --prefix apps/inventory ci
 npm --prefix apps/inventory run typecheck
 npm --prefix apps/inventory start
+npm --prefix apps/inventory test
 ```
 
 While Inventory is running, try this in another terminal.
@@ -56,6 +59,55 @@ Pact starts a mock HTTP server. This verifies that:
 
 After successful execution, Pact writes the contract to `apps/order/pacts/Order-Inventory.json`. This contract becomes the input for provider verification.
 
-## Producer
+## Provider
 
-to do
+Generate the pact with Order's test, then verify it against Inventory.
+
+```sh
+npm --prefix apps/order test
+npm --prefix apps/inventory test
+```
+
+The provider test does three things:
+
+### 1. Starts the actual provider
+
+```ts
+const server = createInventoryServer(products).listen(0, host);
+```
+
+Inventory runs on an ephemeral port with an in-memory product store.
+
+### 2. Defines the provider state
+
+```ts
+stateHandlers: {
+  "product sku-123 is in stock": async () => {
+    products.set("sku-123", product);
+  },
+},
+```
+
+Pact invokes the state handler before verifying the corresponding interaction, ensuring the required test data exists.
+
+### 3. Verifies the contract
+
+```ts
+await new Verifier({
+  providerBaseUrl: `http://${host}:${address.port}`,
+  pactUrls: [
+    resolve(import.meta.dirname, "../../order/pacts/Order-Inventory.json"),
+  ],
+  // ...
+}).verifyProvider();
+```
+
+Pact replays the consumer’s expected request against the actual Inventory server and verifies that:
+
+- The response status matches.
+- The expected headers match.
+- The response body satisfies the contract’s matching rules.
+
+The test fails if the provider does not satisfy the contract.
+
+The server is stopped in a finally block, regardless of the verification result.
