@@ -94,7 +94,8 @@ async function reserveStock(
   }
 
   if (quantity > product.availableQuantity) {
-    response.writeHead(409).end();
+    response.writeHead(409, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ code: "INSUFFICIENT_STOCK" }));
     return;
   }
 

@@ -3,6 +3,13 @@ export interface ProductAvailability {
   unitPriceCents: number;
 }
 
+export class InsufficientStockError extends Error {
+  constructor() {
+    super("Inventory has insufficient stock (HTTP 409)");
+    this.name = "InsufficientStockError";
+  }
+}
+
 export class InventoryClient {
   private readonly baseUrl: string;
 
@@ -50,6 +57,18 @@ export class InventoryClient {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ productId, quantity }),
     });
+
+    if (response.status === 409) {
+      const error: unknown = await response.json().catch(() => undefined);
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "INSUFFICIENT_STOCK"
+      ) {
+        throw new InsufficientStockError();
+      }
+    }
 
     if (!response.ok) {
       throw new Error(`Inventory stock reservation failed with HTTP ${response.status}`);

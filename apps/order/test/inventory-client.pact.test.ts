@@ -1,6 +1,6 @@
 import { Matchers } from "@pact-foundation/pact";
 import { expect, test } from "vitest";
-import { InventoryClient } from "../src/inventory-client.js";
+import { InsufficientStockError, InventoryClient } from "../src/inventory-client.js";
 import { createInventoryPact } from "./inventory-pact.js";
 
 test("reads product availability and price from Inventory", async () => {
@@ -58,7 +58,7 @@ test("reserves stock when Inventory has enough units", async () => {
     });
 });
 
-test("reports a 409 when Inventory has insufficient stock", async () => {
+test("reports insufficient stock when Inventory returns its error code", async () => {
   const pact = createInventoryPact();
   const reservation = { productId: "sku-123", quantity: 2 };
 
@@ -69,10 +69,12 @@ test("reports a 409 when Inventory has insufficient stock", async () => {
     .withRequest("POST", "/reservations", (request) => {
       request.jsonBody(reservation);
     })
-    .willRespondWith(409)
+    .willRespondWith(409, (response) => {
+      response.jsonBody({ code: "INSUFFICIENT_STOCK" });
+    })
     .executeTest(async (mockServer) => {
       const client = new InventoryClient(mockServer.url);
       await expect(client.reserveStock(reservation.productId, reservation.quantity))
-        .rejects.toThrow("HTTP 409");
+        .rejects.toBeInstanceOf(InsufficientStockError);
     });
 });
