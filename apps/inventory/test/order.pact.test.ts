@@ -58,10 +58,18 @@ function getPactSource() {
   assert(providerVersion, "PACT_PROVIDER_SHA is required for Broker verification");
   assert(providerVersionBranch, "PACT_PROVIDER_BRANCH is required for Broker verification");
 
-  const pactUrl = new URL(
-    `${brokerUrl.replace(/\/+$/, "")}/pacts/provider/Inventory/consumer/Order/version/${orderSha}`,
+  const pactBase = `${brokerUrl.replace(/\/+$/, "")}/pacts/provider/Inventory/consumer/Order`;
+  const orderVersionUrl = new URL(`${pactBase}/version/${orderSha}`);
+  assert.match(orderVersionUrl.protocol, /^https?:$/, "PACT_BROKER_BASE_URL must use HTTP or HTTPS");
+  const webhookUrl = process.env.PACT_WEBHOOK_URL;
+  const pactUrl = webhookUrl ? new URL(webhookUrl) : orderVersionUrl;
+  const permalinkPrefix = new URL(`${pactBase}/pact-version/`).href;
+  assert(
+    pactUrl.href === orderVersionUrl.href ||
+      (pactUrl.href.startsWith(permalinkPrefix) &&
+        /^[0-9a-f]{40}(?:\/metadata\/[a-zA-Z0-9_-]+)?$/.test(pactUrl.href.slice(permalinkPrefix.length))),
+    "The webhook URL must identify an Order pact for Inventory on the configured Broker",
   );
-  assert.match(pactUrl.protocol, /^https?:$/, "PACT_BROKER_BASE_URL must use HTTP or HTTPS");
 
   return {
     pactUrls: [pactUrl.href],
