@@ -1,0 +1,33 @@
+name: Verify Inventory against the Pact Broker
+
+on:
+  workflow_dispatch:
+    inputs:
+      order_sha:
+        description: Full commit SHA of the published Order pact
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/inventory
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Verify the Order pact and publish the result
+        env:
+          PACT_ORDER_SHA: ${{ inputs.order_sha }}
+          PACT_PROVIDER_BRANCH: ${{ github.ref_name }}
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_USERNAME: ${{ secrets.PACT_BROKER_USERNAME }}
+          PACT_BROKER_PASSWORD: ${{ secrets.PACT_BROKER_PASSWORD }}
+        run: PACT_PROVIDER_SHA="$(git rev-parse HEAD)" npm test -- test/order.pact.test.ts
