@@ -1,4 +1,4 @@
-[![Consumer test](https://github.com/st2f/contract-driven-delivery/actions/workflows/consumer-test.yml/badge.svg)](https://github.com/st2f/contract-driven-delivery/actions/workflows/consumer-test.yml)
+[![Consumer test](https://github.com/st2f/contract-driven-delivery/actions/workflows/consumer-test.yml/badge.svg)](https://github.com/st2f/contract-driven-delivery/actions/workflows/consumer-test.yml) [![Verify Inventory against the Pact Broker](https://github.com/st2f/contract-driven-delivery/actions/workflows/provider-broker-verification.yml/badge.svg)](https://github.com/st2f/contract-driven-delivery/actions/workflows/provider-broker-verification.yml) [![Order/Inventory Pact Status](https://pact.type-in.eu/pacts/provider/Inventory/consumer/Order/latest/badge.svg)](https://pact.type-in.eu)
 
 # Contract-Driven Delivery
 
@@ -7,6 +7,10 @@ Exploring consumer-driven contract testing with Pact, Node.js, TypeScript, and V
 The project demonstrates how independently evolving services can maintain API compatibility through automated contract verification, CI/CD integration, and compatibility-based deployment gates.
 
 Two services, Order and Inventory, provide a minimal business context for experimenting with Pact Broker, service versioning, breaking changes, and coordinated API evolution.
+
+## Contents
+
+[Quick start](#quick-start) · [Consumer](#consumer) · [Provider](#provider) · [Compatibility experiments](#compatibility-experiments) · [Pact Broker](#pact-broker) · [Broker webhook](#broker-webhook)
 
 ## Quick start
 
@@ -112,7 +116,7 @@ Pact replays the consumer’s expected request against the actual Inventory serv
 
 The test fails if the provider does not satisfy the contract.
 
-The server is stopped in a finally block, regardless of the verification result.
+The server is stopped in a `finally` block, regardless of the verification result.
 
 ## Compatibility experiments
 
@@ -129,7 +133,7 @@ These are the observed results from local Pact verification. The provider-only e
 
 ## Pact Broker
 
-The Broker enables independent publication and verification. It decouples contract generation from provider verification. Order and Inventory can evolve independently without sharing files or coordinating builds.
+The Broker decouples contract generation from provider verification. Order and Inventory can evolve independently without sharing files or coordinating builds.
 
 ### 1. Start the Broker
 
@@ -167,7 +171,7 @@ curl -fsS "http://127.0.0.1:9292/pacts/provider/Inventory/consumer/Order/version
 
 ### 4. Automate publication
 
-The [consumer workflow⁠](./.github/workflows/consumer-test.yml)￼publishes contracts after successful tests on pushes to main and only when `PACT_BROKER_BASE_URL` is set.
+The [consumer workflow](./.github/workflows/consumer-test.yml) publishes contracts after successful tests on pushes to main and only when `PACT_BROKER_BASE_URL` is set.
 
 GitHub Actions configuration:
 
@@ -177,6 +181,33 @@ GitHub Actions configuration:
 | `PACT_BROKER_USERNAME` | Secret   | Optional authentication |
 | `PACT_BROKER_PASSWORD` | Secret   | Optional authentication |
 
-The HTTP Basic authentication is optional.
-
 The Broker must be reachable from the GitHub-hosted runner.
+
+## Broker webhook
+
+The webhook is an HTTP POST from Pact Broker to GitHub Actions. It tells GitHub which Order contract to verify and exactly which Inventory commit to run it against.
+
+### 1. Register the provider version
+
+Run the [Inventory verification workflow](.github/workflows/provider-broker-verification.yml) manually to publish an initial verification result and register the Inventory version with the Broker.
+
+### 2. Configure the webhook
+
+Configure a Broker webhook for the `contract_requiring_verification_published` event to trigger the Inventory workflow through GitHub's workflow dispatch API.
+
+Authentication requires a fine-grained GitHub token with **Actions: Read and write** permission on the target repository.
+
+### 3. Verify the contract
+
+The webhook provides the workflow with:
+
+- Pact URL.
+- Consumer version (Order commit SHA).
+- Provider version (Inventory commit SHA).
+- Provider branch.
+
+The workflow checks out the specified Inventory version, verifies the contract and publishes the verification result to the Broker.
+
+This ensures that verification results represent compatibility between specific application versions, rather than whichever versions happen to be latest when CI runs.
+
+References: [Pact Broker webhooks](https://docs.pact.io/pact_broker/webhooks) · [GitHub workflow dispatch](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)
