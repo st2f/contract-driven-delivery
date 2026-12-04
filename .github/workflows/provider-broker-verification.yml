@@ -7,6 +7,15 @@ on:
         description: Full commit SHA of the published Order pact
         required: true
         type: string
+      inventory_sha:
+        description: Inventory commit requested by the Broker
+        type: string
+      inventory_branch:
+        description: Inventory branch requested by the Broker
+        type: string
+      pact_url:
+        description: Exact Order pact URL supplied by the Broker
+        type: string
 
 permissions:
   contents: read
@@ -19,6 +28,30 @@ jobs:
         working-directory: apps/inventory
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.inventory_sha || github.sha }}
+      - name: Validate the Broker dispatch
+        if: inputs.inventory_sha != '' || inputs.inventory_branch != '' || inputs.pact_url != ''
+        env:
+          INVENTORY_SHA: ${{ inputs.inventory_sha }}
+          INVENTORY_BRANCH: ${{ inputs.inventory_branch }}
+          PACT_URL: ${{ inputs.pact_url }}
+          ORDER_SHA: ${{ inputs.order_sha }}
+          BROKER_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+        run: |
+          if [[ ! "$INVENTORY_SHA" =~ ^[0-9a-f]{40}$ || "$INVENTORY_SHA" != "$(git rev-parse HEAD)" ]]; then
+            echo "The Broker must specify the full Inventory commit SHA checked out by this job."
+            exit 1
+          fi
+          if ! git check-ref-format "refs/heads/$INVENTORY_BRANCH"; then
+            echo "The Broker must specify a valid Inventory branch."
+            exit 1
+          fi
+          expected_pact_url="${BROKER_URL%/}/pacts/provider/Inventory/consumer/Order/version/$ORDER_SHA"
+          if [[ -z "$BROKER_URL" || ! "$ORDER_SHA" =~ ^[0-9a-f]{40}$ || "$PACT_URL" != "$expected_pact_url" ]]; then
+            echo "The pact URL must match the configured Broker and Order SHA."
+            exit 1
+          fi
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -26,7 +59,7 @@ jobs:
       - name: Verify the Order pact and publish the result
         env:
           PACT_ORDER_SHA: ${{ inputs.order_sha }}
-          PACT_PROVIDER_BRANCH: ${{ github.ref_name }}
+          PACT_PROVIDER_BRANCH: ${{ inputs.inventory_branch || github.ref_name }}
           PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
           PACT_BROKER_USERNAME: ${{ secrets.PACT_BROKER_USERNAME }}
           PACT_BROKER_PASSWORD: ${{ secrets.PACT_BROKER_PASSWORD }}
