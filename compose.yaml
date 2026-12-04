@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pact_broker
+      POSTGRES_USER: pact
+      POSTGRES_PASSWORD: pact
+    volumes:
+      - pact-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pact", "-d", "pact_broker"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  pact-broker:
+    image: ghcr.io/pact-foundation/pact-broker:3.2.0-pactbroker2.124.0-debian
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PACT_BROKER_DATABASE_URL: postgres://pact:pact@postgres/pact_broker
+      PACT_BROKER_BASE_URL: http://127.0.0.1:9292 http://localhost:9292
+    ports:
+      - "127.0.0.1:9292:9292"
+    healthcheck:
+      test:
+        - CMD
+        - ruby
+        - -rnet/http
+        - -e
+        - Net::HTTP.get_response(URI("http://127.0.0.1:9292/diagnostic/status/heartbeat")).value
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  pact-postgres:

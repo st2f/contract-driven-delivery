@@ -21,3 +21,10 @@ jobs:
           node-version: "24"
       - run: npm ci
       - run: npm test
+      - name: Publish the Order pact
+        if: github.event_name == 'push' && vars.PACT_BROKER_BASE_URL != ''
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_USERNAME: ${{ secrets.PACT_BROKER_USERNAME }}
+          PACT_BROKER_PASSWORD: ${{ secrets.PACT_BROKER_PASSWORD }}
+        run: npm run pact:publish -- --consumer-app-version "$GITHUB_SHA" --branch "$GITHUB_REF_NAME"

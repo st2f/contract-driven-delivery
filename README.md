@@ -1,3 +1,5 @@
+[![Consumer test](https://github.com/st2f/contract-driven-delivery/actions/workflows/consumer-test.yml/badge.svg)](https://github.com/st2f/contract-driven-delivery/actions/workflows/consumer-test.yml)
+
 # Contract-Driven Delivery
 
 Exploring consumer-driven contract testing with Pact, Node.js, TypeScript, and Vitest.
@@ -124,3 +126,57 @@ These are the observed results from local Pact verification. The provider-only e
 | Inventory returns `unitPriceCents` as a string | Fail on the integer matcher |
 | Inventory renames `INSUFFICIENT_STOCK` in the `409` response | Fail on the error code |
 | Order requires `currency` | Fail against the old Inventory and pass once Inventory returns it |
+
+## Pact Broker
+
+The Broker enables independent publication and verification. It decouples contract generation from provider verification. Order and Inventory can evolve independently without sharing files or coordinating builds.
+
+### 1. Start the Broker
+
+Start the Pact Broker with PostgreSQL. For a hosted Broker, see the [Pact Broker installation guide](docs/pact-broker-installation.md).
+
+```bash
+docker compose up -d --wait
+```
+
+### 2. Generate and publish the contract
+
+```bash
+npm --prefix apps/order test
+PACT_BROKER_BASE_URL=http://127.0.0.1:9292 npm --prefix apps/order run pact:publish -- \
+  --consumer-app-version "$(git rev-parse HEAD)" \
+  --branch "$(git branch --show-current)"
+```
+
+Each publication associates the contract with:
+
+- Consumer: Order.
+- Provider: Inventory.
+- Version: Git commit SHA.
+- Branch: Git branch name.
+
+The Broker maintains contract history across consumer versions and branches.
+
+### 3. Retrieve the contract
+
+Contracts can be inspected through the Broker UI or retrieved through its API.
+
+```bash
+curl -fsS "http://127.0.0.1:9292/pacts/provider/Inventory/consumer/Order/version/$(git rev-parse HEAD)"
+```
+
+### 4. Automate publication
+
+The [consumer workflow⁠](./.github/workflows/consumer-test.yml)￼publishes contracts after successful tests on pushes to main and only when `PACT_BROKER_BASE_URL` is set.
+
+GitHub Actions configuration:
+
+| Name                   | Type     | Purpose                 |
+| ---------------------- | -------- | ----------------------- |
+| `PACT_BROKER_BASE_URL` | Variable | Broker endpoint         |
+| `PACT_BROKER_USERNAME` | Secret   | Optional authentication |
+| `PACT_BROKER_PASSWORD` | Secret   | Optional authentication |
+
+The HTTP Basic authentication is optional.
+
+The Broker must be reachable from the GitHub-hosted runner.

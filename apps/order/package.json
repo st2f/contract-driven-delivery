@@ -9,10 +9,12 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest watch"
+    "test:watch": "vitest watch",
+    "pact:publish": "pact broker publish pacts/Order-Inventory.json"
   },
   "devDependencies": {
     "@pact-foundation/pact": "^17.1.4",
+    "@pact-foundation/pact-cli": "^19.0.1",
     "@types/express": "^5.0.6",
     "@types/node": "^24.13.4",
     "typescript": "~6.0.3",
